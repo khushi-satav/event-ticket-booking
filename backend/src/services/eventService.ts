@@ -47,8 +47,66 @@ function assertValidObjectId(id: string): void {
   }
 }
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function escapeRegex(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasFilterValue(value: unknown): value is string | number | Date {
+  return value !== undefined && value !== '';
+}
+
+function buildDateTimeFilter(
+  from?: Date | string,
+  to?: Date | string
+): Record<string, Date> {
+  const filter: Record<string, Date> = { $gt: new Date() };
+  if (hasFilterValue(from)) {
+    filter.$gte = new Date(from);
+  }
+  if (hasFilterValue(to)) {
+    filter.$lte = new Date(to);
+  }
+  return filter;
+}
+
+function buildPriceFilter(
+  minPrice?: number | string,
+  maxPrice?: number | string
+): Record<string, number> | undefined {
+  const filter: Record<string, number> = {};
+  if (hasFilterValue(minPrice)) {
+    filter.$gte = Number(minPrice);
+  }
+  if (hasFilterValue(maxPrice)) {
+    filter.$lte = Number(maxPrice);
+  }
+  return Object.keys(filter).length > 0 ? filter : undefined;
+}
+
+function buildSearchQuery(
+  filters: SearchEventsFilters
+): Record<string, unknown> {
+  const query: Record<string, unknown> = {
+    dateTime: buildDateTimeFilter(filters.from, filters.to),
+  };
+
+  for (const field of ['name', 'venue'] as const) {
+    const value = filters[field];
+    if (typeof value === 'string' && value !== '') {
+      query[field] = new RegExp(escapeRegex(value), 'i');
+    }
+  }
+
+  if (typeof filters.category === 'string' && filters.category !== '') {
+    query.category = new RegExp(`^${escapeRegex(filters.category)}$`, 'i');
+  }
+
+  const priceFilter = buildPriceFilter(filters.minPrice, filters.maxPrice);
+  if (priceFilter) {
+    query.price = priceFilter;
+  }
+
+  return query;
 }
 
 export async function createEvent(input: CreateEventInput): Promise<EventDTO> {
@@ -88,43 +146,7 @@ export async function listUpcomingEvents(): Promise<EventDTO[]> {
 export async function searchEvents(
   filters: SearchEventsFilters = {}
 ): Promise<EventDTO[]> {
-  const query: Record<string, unknown> = {};
-
-  const dateTimeFilter: Record<string, Date> = { $gt: new Date() };
-  if (filters.from !== undefined && filters.from !== '') {
-    dateTimeFilter.$gte = new Date(filters.from);
-  }
-  if (filters.to !== undefined && filters.to !== '') {
-    dateTimeFilter.$lte = new Date(filters.to);
-  }
-  query.dateTime = dateTimeFilter;
-
-  if (typeof filters.name === 'string' && filters.name !== '') {
-    query.name = new RegExp(escapeRegex(filters.name), 'i');
-  }
-
-  if (typeof filters.venue === 'string' && filters.venue !== '') {
-    query.venue = new RegExp(escapeRegex(filters.venue), 'i');
-  }
-
-  if (typeof filters.category === 'string' && filters.category !== '') {
-    query.category = new RegExp(`^${escapeRegex(filters.category)}$`, 'i');
-  }
-
-  if (
-    (filters.minPrice !== undefined && filters.minPrice !== '') ||
-    (filters.maxPrice !== undefined && filters.maxPrice !== '')
-  ) {
-    const priceFilter: Record<string, number> = {};
-    if (filters.minPrice !== undefined && filters.minPrice !== '') {
-      priceFilter.$gte = Number(filters.minPrice);
-    }
-    if (filters.maxPrice !== undefined && filters.maxPrice !== '') {
-      priceFilter.$lte = Number(filters.maxPrice);
-    }
-    query.price = priceFilter;
-  }
-
+  const query = buildSearchQuery(filters);
   const events = await Event.find(query).sort({ dateTime: 1 });
 
   return events.map(serializeEvent);
