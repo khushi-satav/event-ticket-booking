@@ -1,4 +1,5 @@
 import { Request, Response, Router } from 'express';
+import mongoose from 'mongoose';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware';
 import Event from '../models/Event';
 
@@ -74,5 +75,46 @@ router.post('/', authenticate, requireAdmin, async (req: Request, res: Response)
     throw err;
   }
 });
+
+const UPDATABLE_EVENT_FIELDS = [
+  'name',
+  'venue',
+  'category',
+  'dateTime',
+  'price',
+  'seatsAvailable',
+] as const;
+
+router.put(
+  '/:id',
+  authenticate,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const id = String(req.params.id);
+    if (!mongoose.isValidObjectId(id)) {
+      res.status(404).json({ error: 'Event not found' });
+      return;
+    }
+
+    const updates: Record<string, unknown> = {};
+    for (const field of UPDATABLE_EVENT_FIELDS) {
+      if (req.body?.[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+
+    const updatedEvent = await Event.findByIdAndUpdate(id, updates, {
+      new: true,
+    });
+    if (!updatedEvent) {
+      res.status(404).json({ error: 'Event not found' });
+      return;
+    }
+
+    res.status(200).json({
+      event: toEventDTO(updatedEvent),
+    });
+  }
+);
 
 export default router;
