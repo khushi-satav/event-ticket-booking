@@ -1,6 +1,7 @@
 import { Router, Request, Response } from 'express';
 import { AppError } from '../errors/AppError';
-import { loginUser, registerUser } from '../services/authService';
+import { authenticate } from '../middleware/authMiddleware';
+import { getUserById, loginUser, registerUser } from '../services/authService';
 import { validateRegisterInput } from '../validators/authValidator';
 
 const router = Router();
@@ -39,6 +40,20 @@ router.post('/login', async (req: Request, res: Response) => {
     const { email, password } = req.body ?? {};
     const result = await loginUser({ email, password });
     res.status(200).json(result);
+  } catch (err: unknown) {
+    handleRouteError(res, err);
+  }
+});
+
+router.get('/me', authenticate, async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const user = await getUserById(req.user.id);
+    res.status(200).json({ user });
   } catch (err: unknown) {
     handleRouteError(res, err);
   }

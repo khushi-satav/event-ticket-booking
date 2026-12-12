@@ -103,3 +103,12 @@ export async function loginUser({
     user: toAuthUserDTO(user),
   };
 }
+
+export async function getUserById(userId: string): Promise<AuthUserDTO> {
+  const user = await User.findById(userId).select('-password');
+  if (!user) {
+    throw new AppError('Unauthorized', 401);
+  }
+
+  return toAuthUserDTO(user);
+}
