@@ -295,3 +295,87 @@ describe('GET /api/events', () => {
     expect(response.status).toBe(401);
   });
 });
+
+describe('PUT /api/events/:id', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+    await mongoose.connection.collection('events').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('updates event details and returns 200 when called with an admin token', async () => {
+    const adminToken = await getAdminToken();
+    const createdEvent = await Event.create(buildEventPayload());
+    const updates = {
+      name: 'Updated Tech Conference',
+      venue: 'New Grand Arena',
+      price: 2200,
+    };
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(updates);
+
+    expect(response.status).toBe(200);
+    expect(response.body.event).toEqual(
+      expect.objectContaining({
+        id: createdEvent._id.toString(),
+        code: createdEvent.code,
+        name: updates.name,
+        venue: updates.venue,
+        category: createdEvent.category,
+        price: updates.price,
+        seatsAvailable: createdEvent.seatsAvailable,
+      })
+    );
+  });
+
+  it('returns 403 and an error message when called with a normal user token', async () => {
+    const userToken = await getNormalUserToken();
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${userToken}`)
+      .send({ name: 'Unauthorized Update' });
+
+    expect(response.status).toBe(403);
+    expectNonEmptyErrorMessage(response.body);
+  });
+
+  it('returns 401 when Authorization header is missing', async () => {
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .send({ name: 'Unauthenticated Update' });
+
+    expect(response.status).toBe(401);
+  });
+
+  it('returns 404 and an error message when updating a nonexistent event id', async () => {
+    const adminToken = await getAdminToken();
+    const nonexistentId = new mongoose.Types.ObjectId().toString();
+
+    const response = await request(app)
+      .put(`/api/events/${nonexistentId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ name: 'Missing Event' });
+
+    expect(response.status).toBe(404);
+    expectNonEmptyErrorMessage(response.body);
+  });
+});
