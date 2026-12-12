@@ -12,6 +12,12 @@ router.post('/register', async (req: Request, res: Response) => {
     return;
   }
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (typeof email !== 'string' || !emailRegex.test(email)) {
+    res.status(400).json({ error: 'Valid email is required' });
+    return;
+  }
+
   const existingUser = await User.findOne({ email });
   if (existingUser) {
     res.status(409).json({ error: 'Email already registered' });
