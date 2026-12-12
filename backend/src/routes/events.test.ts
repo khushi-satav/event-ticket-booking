@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../app';
 import { connectDB, disconnectDB } from '../config/db';
+import Event from '../models/Event';
 
 dotenv.config({ quiet: true });
 
@@ -173,5 +174,124 @@ describe('POST /api/events', () => {
 
     expect(duplicateResponse.status).toBe(409);
     expectNonEmptyErrorMessage(duplicateResponse.body);
+  });
+});
+
+describe('GET /api/events', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+    await mongoose.connection.collection('events').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('returns 200 and only future events when called with a normal user token', async () => {
+    const userToken = await getNormalUserToken();
+    const now = Date.now();
+    const pastDate = new Date(now - 24 * 60 * 60 * 1000);
+    const futureDate1 = new Date(now + 2 * 24 * 60 * 60 * 1000);
+    const futureDate2 = new Date(now + 5 * 24 * 60 * 60 * 1000);
+
+    await Event.insertMany([
+      {
+        code: 'EVT-PAST',
+        name: 'Past Event',
+        venue: 'Old Hall',
+        category: 'Music',
+        dateTime: pastDate,
+        price: 500,
+        seatsAvailable: 20,
+      },
+      {
+        code: 'EVT-FUTURE-1',
+        name: 'Future Event One',
+        venue: 'Main Arena',
+        category: 'Technology',
+        dateTime: futureDate1,
+        price: 1000,
+        seatsAvailable: 50,
+      },
+      {
+        code: 'EVT-FUTURE-2',
+        name: 'Future Event Two',
+        venue: 'City Theater',
+        category: 'Comedy',
+        dateTime: futureDate2,
+        price: 800,
+        seatsAvailable: 80,
+      },
+    ]);
+
+    const response = await request(app)
+      .get('/api/events')
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.events)).toBe(true);
+    expect(response.body.events).toHaveLength(2);
+
+    const returnedCodes = response.body.events.map(
+      (event: { code: string }) => event.code
+    );
+    expect(returnedCodes).toContain('EVT-FUTURE-1');
+    expect(returnedCodes).toContain('EVT-FUTURE-2');
+    expect(returnedCodes).not.toContain('EVT-PAST');
+  });
+
+  it('returns future events sorted by dateTime in ascending order', async () => {
+    const userToken = await getNormalUserToken();
+    const now = Date.now();
+    const laterDate = new Date(now + 10 * 24 * 60 * 60 * 1000);
+    const soonerDate = new Date(now + 2 * 24 * 60 * 60 * 1000);
+
+    await Event.insertMany([
+      {
+        code: 'EVT-LATER',
+        name: 'Later Event',
+        venue: 'Grand Hall',
+        category: 'Sports',
+        dateTime: laterDate,
+        price: 1200,
+        seatsAvailable: 60,
+      },
+      {
+        code: 'EVT-SOONER',
+        name: 'Sooner Event',
+        venue: 'Auditorium',
+        category: 'Music',
+        dateTime: soonerDate,
+        price: 900,
+        seatsAvailable: 40,
+      },
+    ]);
+
+    const response = await request(app)
+      .get('/api/events')
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.events).toHaveLength(2);
+    expect(response.body.events[0].code).toBe('EVT-SOONER');
+    expect(response.body.events[1].code).toBe('EVT-LATER');
+    expect(new Date(response.body.events[0].dateTime).getTime()).toBeLessThan(
+      new Date(response.body.events[1].dateTime).getTime()
+    );
+  });
+
+  it('returns 401 when Authorization header is missing', async () => {
+    const response = await request(app).get('/api/events');
+
+    expect(response.status).toBe(401);
   });
 });
