@@ -85,14 +85,27 @@ const UPDATABLE_EVENT_FIELDS = [
   'seatsAvailable',
 ] as const;
 
+function sendEventNotFound(res: Response): void {
+  res.status(404).json({ error: 'Event not found' });
+}
+
+function getValidEventId(req: Request, res: Response): string | null {
+  const id = String(req.params.id);
+  if (!mongoose.isValidObjectId(id)) {
+    sendEventNotFound(res);
+    return null;
+  }
+
+  return id;
+}
+
 router.put(
   '/:id',
   authenticate,
   requireAdmin,
   async (req: Request, res: Response) => {
-    const id = String(req.params.id);
-    if (!mongoose.isValidObjectId(id)) {
-      res.status(404).json({ error: 'Event not found' });
+    const id = getValidEventId(req, res);
+    if (!id) {
       return;
     }
 
@@ -107,13 +120,33 @@ router.put(
       new: true,
     });
     if (!updatedEvent) {
-      res.status(404).json({ error: 'Event not found' });
+      sendEventNotFound(res);
       return;
     }
 
     res.status(200).json({
       event: toEventDTO(updatedEvent),
     });
+  }
+);
+
+router.delete(
+  '/:id',
+  authenticate,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    const id = getValidEventId(req, res);
+    if (!id) {
+      return;
+    }
+
+    const deletedEvent = await Event.findByIdAndDelete(id);
+    if (!deletedEvent) {
+      sendEventNotFound(res);
+      return;
+    }
+
+    res.status(200).json({ message: 'Event deleted' });
   }
 );
 
