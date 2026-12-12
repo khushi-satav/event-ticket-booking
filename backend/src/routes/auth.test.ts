@@ -148,3 +148,94 @@ describe('POST /api/auth/register', () => {
     expect(errorMessage.length).toBeGreaterThan(0);
   });
 });
+
+describe('POST /api/auth/login', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('logs in a registered user with valid credentials and returns 200 with token and user without password', async () => {
+    const userPayload = {
+      name: 'Login User',
+      email: 'login@example.com',
+      password: 'Password123!',
+    };
+
+    const registerResponse = await request(app)
+      .post('/api/auth/register')
+      .send(userPayload);
+    expect(registerResponse.status).toBe(201);
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: userPayload.email,
+        password: userPayload.password,
+      });
+
+    expect(response.status).toBe(200);
+    expect(typeof response.body.token).toBe('string');
+    expect(response.body.token.length).toBeGreaterThan(0);
+    expect(response.body.user).toEqual(
+      expect.objectContaining({
+        id: expect.any(String),
+        name: userPayload.name,
+        email: userPayload.email,
+        role: expect.any(String),
+      })
+    );
+    expect(response.body.user).not.toHaveProperty('password');
+  });
+
+  it('returns 401 when logging in with a wrong password', async () => {
+    const userPayload = {
+      name: 'Wrong Password User',
+      email: 'wrongpass@example.com',
+      password: 'Password123!',
+    };
+
+    const registerResponse = await request(app)
+      .post('/api/auth/register')
+      .send(userPayload);
+    expect(registerResponse.status).toBe(201);
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: userPayload.email,
+        password: 'WrongPassword123!',
+      });
+
+    expect(response.status).toBe(401);
+    const errorMessage = response.body.message ?? response.body.error;
+    expect(typeof errorMessage).toBe('string');
+    expect(errorMessage.length).toBeGreaterThan(0);
+  });
+
+  it('returns 401 when logging in with an unknown email', async () => {
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({
+        email: 'unknown@example.com',
+        password: 'Password123!',
+      });
+
+    expect(response.status).toBe(401);
+    const errorMessage = response.body.message ?? response.body.error;
+    expect(typeof errorMessage).toBe('string');
+    expect(errorMessage.length).toBeGreaterThan(0);
+  });
+});
