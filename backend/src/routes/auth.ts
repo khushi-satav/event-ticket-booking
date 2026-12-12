@@ -7,6 +7,11 @@ const router = Router();
 router.post('/register', async (req: Request, res: Response) => {
   const { name, email, password } = req.body;
 
+  if (typeof name !== 'string' || name.trim() === '') {
+    res.status(400).json({ error: 'Name is required' });
+    return;
+  }
+
   const existingUser = await User.findOne({ email });
   if (existingUser) {
     res.status(409).json({ error: 'Email already registered' });
