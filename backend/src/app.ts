@@ -1,4 +1,5 @@
 import express from 'express';
+import adminRoutes from './routes/admin';
 import authRoutes from './routes/auth';
 
 const app = express();
@@ -10,5 +11,6 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/admin', adminRoutes);
 
 export default app;
