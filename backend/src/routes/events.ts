@@ -8,6 +8,7 @@ import {
   searchEvents,
   updateEvent,
 } from '../services/eventService';
+import { bookTickets } from '../services/bookingService';
 
 const router = Router();
 
@@ -85,5 +86,24 @@ router.delete(
     }
   }
 );
+
+router.post('/:id/book', authenticate, async (req: Request, res: Response) => {
+  try {
+    if (!req.user) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const { tickets } = req.body ?? {};
+    const booking = await bookTickets(
+      req.user.id,
+      String(req.params.id),
+      Number(tickets)
+    );
+    res.status(201).json({ booking });
+  } catch (err: unknown) {
+    handleRouteError(res, err);
+  }
+});
 
 export default router;
