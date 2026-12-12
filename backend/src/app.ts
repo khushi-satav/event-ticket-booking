@@ -1,6 +1,7 @@
 import express from 'express';
 import adminRoutes from './routes/admin';
 import authRoutes from './routes/auth';
+import eventRoutes from './routes/events';
 
 const app = express();
 
@@ -12,5 +13,6 @@ app.get('/api/health', (_req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/events', eventRoutes);
 
 export default app;
