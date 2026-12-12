@@ -130,4 +130,21 @@ describe('POST /api/auth/register', () => {
     expect(typeof errorMessage).toBe('string');
     expect(errorMessage.length).toBeGreaterThan(0);
   });
+
+  it('returns 400 when registering with a password shorter than 8 characters', async () => {
+    const payload = {
+      name: 'Short Password User',
+      email: 'shortpass@example.com',
+      password: 'abc123',
+    };
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send(payload);
+
+    expect(response.status).toBe(400);
+    const errorMessage = response.body.message ?? response.body.error;
+    expect(typeof errorMessage).toBe('string');
+    expect(errorMessage.length).toBeGreaterThan(0);
+  });
 });
