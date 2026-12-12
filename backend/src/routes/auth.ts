@@ -7,17 +7,38 @@ const router = Router();
 router.post('/register', async (req: Request, res: Response) => {
   const { name, email, password } = req.body;
 
-  const hashedPassword = await bcrypt.hash(password, 10);
-  const user = await User.create({ name, email, password: hashedPassword });
+  const existingUser = await User.findOne({ email });
+  if (existingUser) {
+    res.status(409).json({ error: 'Email already registered' });
+    return;
+  }
 
-  res.status(201).json({
-    user: {
-      id: user._id.toString(),
-      name: user.name,
-      email: user.email,
-      role: user.role,
-    },
-  });
+  const hashedPassword = await bcrypt.hash(password, 10);
+
+  try {
+    const user = await User.create({ name, email, password: hashedPassword });
+
+    res.status(201).json({
+      user: {
+        id: user._id.toString(),
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+    });
+  } catch (err: unknown) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'code' in err &&
+      (err as { code: unknown }).code === 11000
+    ) {
+      res.status(409).json({ error: 'Email already registered' });
+      return;
+    }
+
+    throw err;
+  }
 });
 
 export default router;
