@@ -1,10 +1,11 @@
+import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import app from '../app';
 import { connectDB, disconnectDB } from '../config/db';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 describe('POST /api/auth/register', () => {
   beforeAll(async () => {
@@ -45,5 +46,33 @@ describe('POST /api/auth/register', () => {
       })
     );
     expect(response.body.user).not.toHaveProperty('password');
+  });
+
+  it('hashes the password before saving user to the database', async () => {
+    const payload = {
+      name: 'Hash Test User',
+      email: 'hashtest@example.com',
+      password: 'Password123!',
+    };
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send(payload);
+
+    expect(response.status).toBe(201);
+
+    const savedUser = await mongoose.connection
+      .collection('users')
+      .findOne({ email: payload.email });
+
+    expect(savedUser).not.toBeNull();
+    expect(typeof savedUser?.password).toBe('string');
+    expect(savedUser?.password).not.toBe(payload.password);
+
+    const isMatch = await bcrypt.compare(
+      payload.password,
+      savedUser?.password as string
+    );
+    expect(isMatch).toBe(true);
   });
 });

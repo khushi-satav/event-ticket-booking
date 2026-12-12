@@ -2,7 +2,7 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { connectDB, disconnectDB } from './db';
 
-dotenv.config();
+dotenv.config({ quiet: true });
 
 describe('Database Connection', () => {
   afterAll(async () => {
