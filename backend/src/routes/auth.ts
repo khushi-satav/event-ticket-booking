@@ -18,6 +18,11 @@ router.post('/register', async (req: Request, res: Response) => {
     return;
   }
 
+  if (typeof password !== 'string' || password.length < 8) {
+    res.status(400).json({ error: 'Password must be at least 8 characters' });
+    return;
+  }
+
   const existingUser = await User.findOne({ email });
   if (existingUser) {
     res.status(409).json({ error: 'Email already registered' });
