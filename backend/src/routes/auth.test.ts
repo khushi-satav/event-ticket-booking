@@ -75,4 +75,26 @@ describe('POST /api/auth/register', () => {
     );
     expect(isMatch).toBe(true);
   });
+
+  it('returns 409 when registering with an already existing email', async () => {
+    const payload = {
+      name: 'Duplicate User',
+      email: 'duplicate@example.com',
+      password: 'Password123!',
+    };
+
+    const firstResponse = await request(app)
+      .post('/api/auth/register')
+      .send(payload);
+    expect(firstResponse.status).toBe(201);
+
+    const secondResponse = await request(app)
+      .post('/api/auth/register')
+      .send(payload);
+
+    expect(secondResponse.status).toBe(409);
+    const errorMessage = secondResponse.body.message ?? secondResponse.body.error;
+    expect(typeof errorMessage).toBe('string');
+    expect(errorMessage.length).toBeGreaterThan(0);
+  });
 });
