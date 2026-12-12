@@ -379,3 +379,72 @@ describe('PUT /api/events/:id', () => {
     expectNonEmptyErrorMessage(response.body);
   });
 });
+
+describe('DELETE /api/events/:id', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+    await mongoose.connection.collection('events').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('deletes the event and returns 200 when called with an admin token', async () => {
+    const adminToken = await getAdminToken();
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .delete(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(200);
+    const deletedEvent = await Event.findById(createdEvent._id);
+    expect(deletedEvent).toBeNull();
+  });
+
+  it('returns 403 and an error message when called with a normal user token without deleting the event', async () => {
+    const userToken = await getNormalUserToken();
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .delete(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${userToken}`);
+
+    expect(response.status).toBe(403);
+    expectNonEmptyErrorMessage(response.body);
+    const existingEvent = await Event.findById(createdEvent._id);
+    expect(existingEvent).not.toBeNull();
+  });
+
+  it('returns 401 when Authorization header is missing', async () => {
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app).delete(
+      `/api/events/${createdEvent._id.toString()}`
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it('returns 404 and an error message when deleting a nonexistent event id', async () => {
+    const adminToken = await getAdminToken();
+    const nonexistentId = new mongoose.Types.ObjectId().toString();
+
+    const response = await request(app)
+      .delete(`/api/events/${nonexistentId}`)
+      .set('Authorization', `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(404);
+    expectNonEmptyErrorMessage(response.body);
+  });
+});
