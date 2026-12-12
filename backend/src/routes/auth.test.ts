@@ -97,4 +97,20 @@ describe('POST /api/auth/register', () => {
     expect(typeof errorMessage).toBe('string');
     expect(errorMessage.length).toBeGreaterThan(0);
   });
+
+  it('returns 400 when registering with missing name', async () => {
+    const payload = {
+      email: 'missingname@example.com',
+      password: 'Password123!',
+    };
+
+    const response = await request(app)
+      .post('/api/auth/register')
+      .send(payload);
+
+    expect(response.status).toBe(400);
+    const errorMessage = response.body.message ?? response.body.error;
+    expect(typeof errorMessage).toBe('string');
+    expect(errorMessage.length).toBeGreaterThan(0);
+  });
 });
