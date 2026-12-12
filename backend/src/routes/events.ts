@@ -5,6 +5,7 @@ import {
   createEvent,
   deleteEvent,
   listUpcomingEvents,
+  searchEvents,
   updateEvent,
 } from '../services/eventService';
 
@@ -22,6 +23,26 @@ function handleRouteError(res: Response, err: unknown): void {
 router.get('/', authenticate, async (_req: Request, res: Response) => {
   try {
     const events = await listUpcomingEvents();
+    res.status(200).json({ events });
+  } catch (err: unknown) {
+    handleRouteError(res, err);
+  }
+});
+
+router.get('/search', authenticate, async (req: Request, res: Response) => {
+  try {
+    const events = await searchEvents({
+      name: typeof req.query.name === 'string' ? req.query.name : undefined,
+      venue: typeof req.query.venue === 'string' ? req.query.venue : undefined,
+      category:
+        typeof req.query.category === 'string' ? req.query.category : undefined,
+      from: typeof req.query.from === 'string' ? req.query.from : undefined,
+      to: typeof req.query.to === 'string' ? req.query.to : undefined,
+      minPrice:
+        typeof req.query.minPrice === 'string' ? req.query.minPrice : undefined,
+      maxPrice:
+        typeof req.query.maxPrice === 'string' ? req.query.maxPrice : undefined,
+    });
     res.status(200).json({ events });
   } catch (err: unknown) {
     handleRouteError(res, err);

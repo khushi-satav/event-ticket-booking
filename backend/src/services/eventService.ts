@@ -13,6 +13,16 @@ export interface CreateEventInput {
   seatsAvailable: number;
 }
 
+export interface SearchEventsFilters {
+  name?: string;
+  venue?: string;
+  category?: string;
+  from?: Date | string;
+  to?: Date | string;
+  minPrice?: number | string;
+  maxPrice?: number | string;
+}
+
 const UPDATABLE_EVENT_FIELDS = [
   'name',
   'venue',
@@ -35,6 +45,10 @@ function assertValidObjectId(id: string): void {
   if (!mongoose.isValidObjectId(id)) {
     throw new AppError('Event not found', 404);
   }
+}
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export async function createEvent(input: CreateEventInput): Promise<EventDTO> {
@@ -67,6 +81,51 @@ export async function listUpcomingEvents(): Promise<EventDTO[]> {
   const events = await Event.find({ dateTime: { $gt: new Date() } }).sort({
     dateTime: 1,
   });
+
+  return events.map(serializeEvent);
+}
+
+export async function searchEvents(
+  filters: SearchEventsFilters = {}
+): Promise<EventDTO[]> {
+  const query: Record<string, unknown> = {};
+
+  const dateTimeFilter: Record<string, Date> = { $gt: new Date() };
+  if (filters.from !== undefined && filters.from !== '') {
+    dateTimeFilter.$gte = new Date(filters.from);
+  }
+  if (filters.to !== undefined && filters.to !== '') {
+    dateTimeFilter.$lte = new Date(filters.to);
+  }
+  query.dateTime = dateTimeFilter;
+
+  if (typeof filters.name === 'string' && filters.name !== '') {
+    query.name = new RegExp(escapeRegex(filters.name), 'i');
+  }
+
+  if (typeof filters.venue === 'string' && filters.venue !== '') {
+    query.venue = new RegExp(escapeRegex(filters.venue), 'i');
+  }
+
+  if (typeof filters.category === 'string' && filters.category !== '') {
+    query.category = new RegExp(`^${escapeRegex(filters.category)}$`, 'i');
+  }
+
+  if (
+    (filters.minPrice !== undefined && filters.minPrice !== '') ||
+    (filters.maxPrice !== undefined && filters.maxPrice !== '')
+  ) {
+    const priceFilter: Record<string, number> = {};
+    if (filters.minPrice !== undefined && filters.minPrice !== '') {
+      priceFilter.$gte = Number(filters.minPrice);
+    }
+    if (filters.maxPrice !== undefined && filters.maxPrice !== '') {
+      priceFilter.$lte = Number(filters.maxPrice);
+    }
+    query.price = priceFilter;
+  }
+
+  const events = await Event.find(query).sort({ dateTime: 1 });
 
   return events.map(serializeEvent);
 }
