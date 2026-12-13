@@ -171,3 +171,48 @@ export async function listUserBookings(
     };
   });
 }
+
+export async function cancelBooking(
+  userId: string,
+  bookingId: string
+): Promise<BookingDTO> {
+  if (!mongoose.isValidObjectId(bookingId)) {
+    throw new AppError('Booking not found', 404);
+  }
+
+  const booking = await Booking.findById(bookingId);
+  if (!booking) {
+    throw new AppError('Booking not found', 404);
+  }
+
+  if (booking.userId.toString() !== userId) {
+    throw new AppError('You can only cancel your own bookings', 403);
+  }
+
+  if (booking.status === 'CANCELLED') {
+    throw new AppError('Booking is already cancelled', 400);
+  }
+
+  const event = await Event.findById(booking.eventId);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  assertEventNotStarted(event);
+
+  const cancelledBooking = await Booking.findOneAndUpdate(
+    { _id: bookingId, status: 'CONFIRMED' },
+    { status: 'CANCELLED' },
+    { returnDocument: 'after' }
+  );
+  if (!cancelledBooking) {
+    throw new AppError('Booking is already cancelled', 400);
+  }
+
+  await adjustEventSeats(
+    cancelledBooking.eventId.toString(),
+    cancelledBooking.tickets
+  );
+
+  return serializeBooking(cancelledBooking);
+}
