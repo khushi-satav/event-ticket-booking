@@ -10,3 +10,14 @@ export interface AuthState {
   token: string | null
   isAuthenticated: boolean
 }
+
+export interface Event {
+  id: string
+  code: string
+  name: string
+  venue: string
+  category: string
+  dateTime: string
+  price: number
+  seatsAvailable: number
+}
