@@ -24,6 +24,7 @@ export interface SearchEventsFilters {
 }
 
 const UPDATABLE_EVENT_FIELDS = [
+  'code',
   'name',
   'venue',
   'category',
@@ -171,14 +172,24 @@ export async function updateEvent(
     }
   }
 
-  const updatedEvent = await Event.findByIdAndUpdate(id, updates, {
-    returnDocument: 'after',
-  });
-  if (!updatedEvent) {
-    throw new AppError('Event not found', 404);
-  }
+  try {
+    await Event.init();
 
-  return serializeEvent(updatedEvent);
+    const updatedEvent = await Event.findByIdAndUpdate(id, updates, {
+      returnDocument: 'after',
+    });
+    if (!updatedEvent) {
+      throw new AppError('Event not found', 404);
+    }
+
+    return serializeEvent(updatedEvent);
+  } catch (err: unknown) {
+    if (isDuplicateKeyError(err)) {
+      throw new AppError('Event code already exists', 409);
+    }
+
+    throw err;
+  }
 }
 
 export async function deleteEvent(id: string): Promise<void> {
