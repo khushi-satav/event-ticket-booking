@@ -1,0 +1,58 @@
+﻿
+> backend@1.0.0 test:coverage
+> jest --coverage
+
+node.exe : PASS src/routes/events.test.ts (17.578 s)
+At line:1 char:1
++ & "C:\nvm4w\nodejs/node.exe" "C:\Users\hp\AppData\Roaming\npm/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS src/routes...t.ts (17.578 s):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+PASS src/routes/cancelBooking.test.ts (5.693 s)
+PASS src/routes/bookings.test.ts (6.402 s)
+PASS src/routes/eventSearch.test.ts
+PASS src/routes/myBookings.test.ts
+PASS src/routes/addSeats.test.ts
+PASS src/routes/auth.test.ts
+PASS src/middleware/authMiddleware.test.ts
+PASS src/cors.test.ts
+PASS src/config/db.test.ts
+PASS src/app.test.ts
+--------------------|---------|----------|---------|---------|-------------------
+File                | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+--------------------|---------|----------|---------|---------|-------------------
+All files           |   91.43 |    82.01 |   98.33 |   91.39 |                   
+ src                |     100 |      100 |     100 |     100 |                   
+  app.ts            |     100 |      100 |     100 |     100 |                   
+ src/config         |     100 |      100 |     100 |     100 |                   
+  db.ts             |     100 |      100 |     100 |     100 |                   
+ src/errors         |     100 |      100 |     100 |     100 |                   
+  AppError.ts       |     100 |      100 |     100 |     100 |                   
+ src/middleware     |   81.48 |    83.33 |     100 |   81.48 |                   
+  authMiddleware.ts |   81.48 |    83.33 |     100 |   81.48 | 34-35,40,51-52    
+ src/models         |     100 |      100 |     100 |     100 |                   
+  Booking.ts        |     100 |      100 |     100 |     100 |                   
+  Event.ts          |     100 |      100 |     100 |     100 |                   
+  User.ts           |     100 |      100 |     100 |     100 |                   
+ src/routes         |   87.28 |       70 |     100 |   87.28 |                   
+  admin.ts          |     100 |      100 |     100 |     100 |                   
+  auth.ts           |   88.57 |     62.5 |     100 |   88.57 | 15,51-52,58       
+  bookings.ts       |   76.92 |       50 |     100 |   76.92 | 14,20-21,27,34-35 
+  events.ts         |   90.19 |    76.92 |     100 |   90.19 | 22,30,50,109-110  
+ src/services       |   93.06 |    80.37 |   96.87 |   93.06 |                   
+  authService.ts    |   82.85 |       55 |     100 |   82.85 | 59-68,77,92,110   
+  bookingService.ts |   92.98 |    78.04 |   92.85 |   92.98 | 73,86,192,228     
+  eventService.ts   |   97.53 |    93.47 |     100 |   97.53 | 48,144            
+ src/utils          |     100 |      100 |     100 |     100 |                   
+  serializeEvent.ts |     100 |      100 |     100 |     100 |                   
+ src/validators     |   94.28 |     91.8 |     100 |   94.28 |                   
+  authValidator.ts  |     100 |    93.75 |     100 |     100 | 5                 
+  eventValidator.ts |      92 |    91.11 |     100 |      92 | 11,23             
+--------------------|---------|----------|---------|---------|-------------------
+
+Test Suites: 11 passed, 11 total
+Tests:       77 passed, 77 total
+Snapshots:   0 total
+Time:        53.046 s, estimated 85 s
+Ran all test suites.
