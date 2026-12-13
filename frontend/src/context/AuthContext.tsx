@@ -1,9 +1,16 @@
-import { createContext, useCallback, useContext, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 import type { ReactNode } from 'react'
-import { TOKEN_STORAGE_KEY } from '../api/client'
+import { ApiError, TOKEN_STORAGE_KEY, api } from '../api/client'
 import type { AuthState, User } from '../types'
 
 interface AuthContextValue extends AuthState {
+  isLoading: boolean
   login: (token: string, user: User) => void
   logout: () => void
   setUser: (user: User | null) => void
@@ -22,6 +29,7 @@ function readInitialToken(): string | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(readInitialToken)
   const [user, setUser] = useState<User | null>(null)
+  const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(readInitialToken()))
 
   const login = useCallback((nextToken: string, nextUser: User) => {
     try {
@@ -31,6 +39,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setToken(nextToken)
     setUser(nextUser)
+    setIsLoading(false)
   }, [])
 
   const logout = useCallback(() => {
@@ -41,7 +50,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setToken(null)
     setUser(null)
+    setIsLoading(false)
   }, [])
+
+  useEffect(() => {
+    if (!token || user) {
+      return
+    }
+
+    let cancelled = false
+
+    api
+      .get<{ user: User }>('/api/auth/me')
+      .then((data) => {
+        if (!cancelled) {
+          setUser(data.user)
+          setIsLoading(false)
+        }
+      })
+      .catch((err) => {
+        if (cancelled) return
+        if (err instanceof ApiError && err.status === 401) {
+          logout()
+        } else {
+          setIsLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [token, user, logout])
 
   return (
     <AuthContext.Provider
@@ -49,6 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         token,
         isAuthenticated: Boolean(token),
+        isLoading,
         login,
         logout,
         setUser,

@@ -5,9 +5,17 @@ interface BookModalProps {
   event: Event
   onConfirm: (tickets: number) => void
   onClose: () => void
+  error?: string | null
+  isSubmitting?: boolean
 }
 
-export function BookModal({ event, onConfirm, onClose }: BookModalProps) {
+export function BookModal({
+  event,
+  onConfirm,
+  onClose,
+  error: serverError = null,
+  isSubmitting = false,
+}: BookModalProps) {
   const [ticketsInput, setTicketsInput] = useState('1')
 
   const trimmed = ticketsInput.trim()
@@ -15,16 +23,17 @@ export function BookModal({ event, onConfirm, onClose }: BookModalProps) {
   const isWholePositive =
     Number.isFinite(parsed) && Number.isInteger(parsed) && parsed >= 1
 
-  let error: string | null = null
+  let validationError: string | null = null
   if (!isWholePositive) {
-    error = 'Enter a whole number of at least 1'
+    validationError = 'Enter a whole number of at least 1'
   } else if (parsed > event.seatsAvailable) {
-    error = `Only ${event.seatsAvailable} ${
+    validationError = `Only ${event.seatsAvailable} ${
       event.seatsAvailable === 1 ? 'seat' : 'seats'
     } available`
   }
 
-  const isValid = error === null
+  const isValid = validationError === null
+  const displayError = validationError ?? serverError
   const totalPrice = isWholePositive ? event.price * parsed : 0
 
   return (
@@ -46,11 +55,12 @@ export function BookModal({ event, onConfirm, onClose }: BookModalProps) {
             min={1}
             value={ticketsInput}
             onChange={(e) => setTicketsInput(e.target.value)}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none"
+            disabled={isSubmitting}
+            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-indigo-600 focus:outline-none disabled:bg-slate-50"
           />
-          {error && (
+          {displayError && (
             <p role="alert" className="mt-2 text-sm font-medium text-rose-600">
-              {error}
+              {displayError}
             </p>
           )}
         </div>
@@ -63,25 +73,26 @@ export function BookModal({ event, onConfirm, onClose }: BookModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            disabled={isSubmitting}
+            className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
             Cancel
           </button>
           <button
             type="button"
-            disabled={!isValid}
+            disabled={!isValid || isSubmitting}
             onClick={() => {
-              if (isValid) {
+              if (isValid && !isSubmitting) {
                 onConfirm(parsed)
               }
             }}
             className={`rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
-              !isValid
+              !isValid || isSubmitting
                 ? 'cursor-not-allowed bg-slate-200 text-slate-400'
                 : 'bg-indigo-600 text-white hover:bg-indigo-700'
             }`}
           >
-            Confirm booking
+            {isSubmitting ? 'Booking...' : 'Confirm booking'}
           </button>
         </div>
       </div>
