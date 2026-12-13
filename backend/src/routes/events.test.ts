@@ -488,3 +488,109 @@ describe('DELETE /api/events/:id', () => {
     expectNonEmptyErrorMessage(response.body);
   });
 });
+
+describe('Event input validation', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+    await mongoose.connection.collection('events').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('returns 400 and an error message when creating an event with negative price without saving it', async () => {
+    const adminToken = await getAdminToken();
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(buildEventPayload({ price: -10 }));
+
+    expect(response.status).toBe(400);
+    expectNonEmptyErrorMessage(response.body);
+    expect(await Event.countDocuments()).toBe(0);
+  });
+
+  it('returns 400 when creating an event with negative or non-integer seatsAvailable', async () => {
+    const adminToken = await getAdminToken();
+
+    const negativeSeatsResponse = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(buildEventPayload({ code: 'EVT-NEG-SEATS', seatsAvailable: -5 }));
+    expect(negativeSeatsResponse.status).toBe(400);
+
+    const floatSeatsResponse = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(buildEventPayload({ code: 'EVT-FLOAT-SEATS', seatsAvailable: 2.5 }));
+    expect(floatSeatsResponse.status).toBe(400);
+  });
+
+  it('returns 400 when creating an event with an invalid dateTime', async () => {
+    const adminToken = await getAdminToken();
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(buildEventPayload({ dateTime: 'not-a-date' }));
+
+    expect(response.status).toBe(400);
+  });
+
+  it('returns 400 and an error message when creating an event with a missing required field', async () => {
+    const adminToken = await getAdminToken();
+    const payload: Partial<EventPayload> = buildEventPayload();
+    delete payload.name;
+
+    const response = await request(app)
+      .post('/api/events')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send(payload);
+
+    expect(response.status).toBe(400);
+    expectNonEmptyErrorMessage(response.body);
+  });
+
+  it('returns 400 and leaves event unchanged when updating with negative price', async () => {
+    const adminToken = await getAdminToken();
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ price: -1 });
+
+    expect(response.status).toBe(400);
+
+    const unchangedEvent = await Event.findById(createdEvent._id);
+    expect(unchangedEvent).not.toBeNull();
+    expect(unchangedEvent?.price).toBe(createdEvent.price);
+  });
+
+  it('returns 400 and leaves event unchanged when updating with negative seatsAvailable', async () => {
+    const adminToken = await getAdminToken();
+    const createdEvent = await Event.create(buildEventPayload());
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ seatsAvailable: -1 });
+
+    expect(response.status).toBe(400);
+
+    const unchangedEvent = await Event.findById(createdEvent._id);
+    expect(unchangedEvent).not.toBeNull();
+    expect(unchangedEvent?.seatsAvailable).toBe(createdEvent.seatsAvailable);
+  });
+});
