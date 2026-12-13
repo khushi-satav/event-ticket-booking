@@ -164,3 +164,115 @@ describe('POST /api/events/:id/book', () => {
     expectNonEmptyErrorMessage(response.body);
   });
 });
+
+describe('POST /api/events/:id/book validation rules', () => {
+  beforeAll(async () => {
+    const uri = process.env.MONGODB_URI_TEST;
+    if (!uri) {
+      throw new Error('MONGODB_URI_TEST is not defined in environment variables');
+    }
+
+    await connectDB(uri);
+  });
+
+  afterEach(async () => {
+    await mongoose.connection.collection('users').deleteMany({});
+    await mongoose.connection.collection('events').deleteMany({});
+    await mongoose.connection.collection('bookings').deleteMany({});
+  });
+
+  afterAll(async () => {
+    await disconnectDB();
+  });
+
+  it('returns 400 and an error message when tickets is 0 without modifying seatsAvailable', async () => {
+    const { token } = await getNormalUserAuth();
+    const createdEvent = await createFutureEvent({ seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${createdEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 0 });
+
+    expect(response.status).toBe(400);
+    expectNonEmptyErrorMessage(response.body);
+
+    const unchangedEvent = await Event.findById(createdEvent._id);
+    expect(unchangedEvent?.seatsAvailable).toBe(10);
+  });
+
+  it('returns 400 when tickets is a non-integer or a string without modifying seatsAvailable', async () => {
+    const { token } = await getNormalUserAuth();
+    const createdEvent = await createFutureEvent({ seatsAvailable: 10 });
+
+    const nonIntegerResponse = await request(app)
+      .post(`/api/events/${createdEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 1.5 });
+
+    expect(nonIntegerResponse.status).toBe(400);
+
+    const stringResponse = await request(app)
+      .post(`/api/events/${createdEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: '2' });
+
+    expect(stringResponse.status).toBe(400);
+
+    const unchangedEvent = await Event.findById(createdEvent._id);
+    expect(unchangedEvent?.seatsAvailable).toBe(10);
+  });
+
+  it('returns 400 when tickets is missing', async () => {
+    const { token } = await getNormalUserAuth();
+    const createdEvent = await createFutureEvent({ seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${createdEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({});
+
+    expect(response.status).toBe(400);
+  });
+
+  it('returns 400 and an error message when requested tickets exceed seatsAvailable without modifying seats or creating a booking', async () => {
+    const { token } = await getNormalUserAuth();
+    const createdEvent = await createFutureEvent({ seatsAvailable: 10 });
+
+    const response = await request(app)
+      .post(`/api/events/${createdEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 11 });
+
+    expect(response.status).toBe(400);
+    expectNonEmptyErrorMessage(response.body);
+
+    const unchangedEvent = await Event.findById(createdEvent._id);
+    expect(unchangedEvent?.seatsAvailable).toBe(10);
+
+    const bookingCount = await mongoose.connection
+      .collection('bookings')
+      .countDocuments({});
+    expect(bookingCount).toBe(0);
+  });
+
+  it('returns 400 and an error message when booking a past event without modifying seatsAvailable', async () => {
+    const { token } = await getNormalUserAuth();
+    const pastEvent = await createFutureEvent({
+      code: 'EVT-PAST-BOOK',
+      dateTime: new Date(Date.now() - 24 * 60 * 60 * 1000),
+      seatsAvailable: 10,
+    });
+
+    const response = await request(app)
+      .post(`/api/events/${pastEvent._id.toString()}/book`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ tickets: 2 });
+
+    expect(response.status).toBe(400);
+    expectNonEmptyErrorMessage(response.body);
+
+    const unchangedEvent = await Event.findById(pastEvent._id);
+    expect(unchangedEvent?.seatsAvailable).toBe(10);
+  });
+});
