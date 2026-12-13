@@ -13,6 +13,35 @@ export interface BookingDTO {
   bookedAt: Date;
 }
 
+export interface BookingEventSummary {
+  id: string;
+  name: string;
+  venue: string;
+  dateTime: Date;
+}
+
+export interface UserBookingDTO extends BookingDTO {
+  event: BookingEventSummary | null;
+}
+
+interface PopulatedEventRef {
+  _id: { toString(): string };
+  name: string;
+  venue: string;
+  dateTime: Date;
+}
+
+function isPopulatedEvent(value: unknown): value is PopulatedEventRef {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '_id' in value &&
+    'name' in value &&
+    'venue' in value &&
+    'dateTime' in value
+  );
+}
+
 export interface SerializableBooking {
   _id: { toString(): string };
   eventId: { toString(): string };
@@ -103,4 +132,42 @@ export async function bookTickets(
   });
 
   return serializeBooking(booking);
+}
+
+export async function listUserBookings(
+  userId: string
+): Promise<UserBookingDTO[]> {
+  const bookings = await Booking.find({ userId })
+    .populate('eventId', 'name venue dateTime')
+    .sort({ bookedAt: -1 });
+
+  return bookings.map((booking) => {
+    const populatedEvent = isPopulatedEvent(booking.eventId)
+      ? booking.eventId
+      : null;
+
+    const baseBooking = serializeBooking({
+      _id: booking._id,
+      eventId: populatedEvent
+        ? populatedEvent._id
+        : (booking.eventId ?? { toString: () => '' }),
+      userId: booking.userId,
+      tickets: booking.tickets,
+      totalPrice: booking.totalPrice,
+      status: booking.status,
+      bookedAt: booking.bookedAt,
+    });
+
+    return {
+      ...baseBooking,
+      event: populatedEvent
+        ? {
+            id: populatedEvent._id.toString(),
+            name: populatedEvent.name,
+            venue: populatedEvent.venue,
+            dateTime: populatedEvent.dateTime,
+          }
+        : null,
+    };
+  });
 }
