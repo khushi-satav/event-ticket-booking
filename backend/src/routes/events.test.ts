@@ -378,6 +378,46 @@ describe('PUT /api/events/:id', () => {
     expect(response.status).toBe(404);
     expectNonEmptyErrorMessage(response.body);
   });
+
+  it('returns 409 and an error message when updating an event code to a duplicate code', async () => {
+    const adminToken = await getAdminToken();
+    await Event.create(buildEventPayload({ code: 'EVT-A' }));
+    const eventB = await Event.create(
+      buildEventPayload({ code: 'EVT-B', name: 'Second Event' })
+    );
+
+    const response = await request(app)
+      .put(`/api/events/${eventB._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: 'EVT-A' });
+
+    expect(response.status).toBe(409);
+    expectNonEmptyErrorMessage(response.body);
+
+    const updatedEventB = await Event.findById(eventB._id);
+    expect(updatedEventB).not.toBeNull();
+    expect(updatedEventB?.code).toBe('EVT-B');
+  });
+
+  it('updates event code to a new unique code and returns 200 when called with an admin token', async () => {
+    const adminToken = await getAdminToken();
+    const createdEvent = await Event.create(
+      buildEventPayload({ code: 'EVT-OLD' })
+    );
+
+    const response = await request(app)
+      .put(`/api/events/${createdEvent._id.toString()}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({ code: 'EVT-NEW' });
+
+    expect(response.status).toBe(200);
+    expect(response.body.event).toEqual(
+      expect.objectContaining({
+        id: createdEvent._id.toString(),
+        code: 'EVT-NEW',
+      })
+    );
+  });
 });
 
 describe('DELETE /api/events/:id', () => {
