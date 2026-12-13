@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { AppError } from '../errors/AppError';
 import Event from '../models/Event';
 import { EventDTO, serializeEvent } from '../utils/serializeEvent';
+import { validateEventInput } from '../validators/eventValidator';
 
 export interface CreateEventInput {
   code: string;
@@ -117,6 +118,8 @@ function buildSearchQuery(
 }
 
 export async function createEvent(input: CreateEventInput): Promise<EventDTO> {
+  validateEventInput(input);
+
   try {
     await Event.init();
 
@@ -163,6 +166,7 @@ export async function updateEvent(
   id: string,
   input: Record<string, unknown>
 ): Promise<EventDTO> {
+  validateEventInput(input, { partial: true });
   assertValidObjectId(id);
 
   const updates: Record<string, unknown> = {};
