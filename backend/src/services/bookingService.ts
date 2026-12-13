@@ -68,6 +68,53 @@ function assertEventNotStarted(event: { dateTime: Date }): void {
   }
 }
 
+async function findEventOrThrow(eventId: string) {
+  if (!mongoose.isValidObjectId(eventId)) {
+    throw new AppError('Event not found', 404);
+  }
+
+  const event = await Event.findById(eventId);
+  if (!event) {
+    throw new AppError('Event not found', 404);
+  }
+
+  return event;
+}
+
+async function findBookingOrThrow(bookingId: string) {
+  if (!mongoose.isValidObjectId(bookingId)) {
+    throw new AppError('Booking not found', 404);
+  }
+
+  const booking = await Booking.findById(bookingId);
+  if (!booking) {
+    throw new AppError('Booking not found', 404);
+  }
+
+  return booking;
+}
+
+function assertBookingOwner(
+  booking: { userId: { toString(): string } },
+  userId: string
+): void {
+  if (booking.userId.toString() !== userId) {
+    throw new AppError('You can only cancel your own bookings', 403);
+  }
+}
+
+async function assertBookingCancellable(booking: {
+  status: string;
+  eventId: { toString(): string };
+}): Promise<void> {
+  if (booking.status === 'CANCELLED') {
+    throw new AppError('Booking is already cancelled', 400);
+  }
+
+  const event = await findEventOrThrow(booking.eventId.toString());
+  assertEventNotStarted(event);
+}
+
 export function serializeBooking(booking: SerializableBooking): BookingDTO {
   return {
     id: booking._id.toString(),
@@ -109,15 +156,7 @@ export async function bookTickets(
 ): Promise<BookingDTO> {
   assertValidTicketCount(tickets);
 
-  if (!mongoose.isValidObjectId(eventId)) {
-    throw new AppError('Event not found', 404);
-  }
-
-  const event = await Event.findById(eventId);
-  if (!event) {
-    throw new AppError('Event not found', 404);
-  }
-
+  const event = await findEventOrThrow(eventId);
   assertEventNotStarted(event);
 
   const totalPrice = event.price * tickets;
@@ -176,29 +215,9 @@ export async function cancelBooking(
   userId: string,
   bookingId: string
 ): Promise<BookingDTO> {
-  if (!mongoose.isValidObjectId(bookingId)) {
-    throw new AppError('Booking not found', 404);
-  }
-
-  const booking = await Booking.findById(bookingId);
-  if (!booking) {
-    throw new AppError('Booking not found', 404);
-  }
-
-  if (booking.userId.toString() !== userId) {
-    throw new AppError('You can only cancel your own bookings', 403);
-  }
-
-  if (booking.status === 'CANCELLED') {
-    throw new AppError('Booking is already cancelled', 400);
-  }
-
-  const event = await Event.findById(booking.eventId);
-  if (!event) {
-    throw new AppError('Event not found', 404);
-  }
-
-  assertEventNotStarted(event);
+  const booking = await findBookingOrThrow(bookingId);
+  assertBookingOwner(booking, userId);
+  await assertBookingCancellable(booking);
 
   const cancelledBooking = await Booking.findOneAndUpdate(
     { _id: bookingId, status: 'CONFIRMED' },
