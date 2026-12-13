@@ -2,6 +2,7 @@ import { Request, Response, Router } from 'express';
 import { AppError } from '../errors/AppError';
 import { authenticate, requireAdmin } from '../middleware/authMiddleware';
 import {
+  addSeats,
   createEvent,
   deleteEvent,
   listUpcomingEvents,
@@ -81,6 +82,21 @@ router.delete(
     try {
       await deleteEvent(String(req.params.id));
       res.status(200).json({ message: 'Event deleted' });
+    } catch (err: unknown) {
+      handleRouteError(res, err);
+    }
+  }
+);
+
+router.post(
+  '/:id/add-seats',
+  authenticate,
+  requireAdmin,
+  async (req: Request, res: Response) => {
+    try {
+      const { seats } = req.body ?? {};
+      const event = await addSeats(String(req.params.id), seats);
+      res.status(200).json({ event });
     } catch (err: unknown) {
       handleRouteError(res, err);
     }

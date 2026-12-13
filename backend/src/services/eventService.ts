@@ -47,6 +47,12 @@ function assertValidObjectId(id: string): void {
   }
 }
 
+function assertValidSeatCount(seats: unknown): asserts seats is number {
+  if (typeof seats !== 'number' || !Number.isInteger(seats) || seats < 1) {
+    throw new AppError('Seats must be a whole number of at least 1', 400);
+  }
+}
+
 function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -182,4 +188,23 @@ export async function deleteEvent(id: string): Promise<void> {
   if (!deletedEvent) {
     throw new AppError('Event not found', 404);
   }
+}
+
+export async function addSeats(
+  eventId: string,
+  seats: unknown
+): Promise<EventDTO> {
+  assertValidSeatCount(seats);
+  assertValidObjectId(eventId);
+
+  const updatedEvent = await Event.findByIdAndUpdate(
+    eventId,
+    { $inc: { seatsAvailable: seats } },
+    { returnDocument: 'after' }
+  );
+  if (!updatedEvent) {
+    throw new AppError('Event not found', 404);
+  }
+
+  return serializeEvent(updatedEvent);
 }
