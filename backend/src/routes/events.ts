@@ -98,7 +98,7 @@ router.post('/:id/book', authenticate, async (req: Request, res: Response) => {
     const booking = await bookTickets(
       req.user.id,
       String(req.params.id),
-      Number(tickets)
+      tickets
     );
     res.status(201).json({ booking });
   } catch (err: unknown) {

@@ -16,8 +16,16 @@ export interface BookingDTO {
 export async function bookTickets(
   userId: string,
   eventId: string,
-  tickets: number
+  tickets: unknown
 ): Promise<BookingDTO> {
+  if (
+    typeof tickets !== 'number' ||
+    !Number.isInteger(tickets) ||
+    tickets < 1
+  ) {
+    throw new AppError('Tickets must be a whole number of at least 1', 400);
+  }
+
   if (!mongoose.isValidObjectId(eventId)) {
     throw new AppError('Event not found', 404);
   }
@@ -25,6 +33,10 @@ export async function bookTickets(
   const event = await Event.findById(eventId);
   if (!event) {
     throw new AppError('Event not found', 404);
+  }
+
+  if (event.dateTime <= new Date()) {
+    throw new AppError('Event has already started', 400);
   }
 
   const totalPrice = event.price * tickets;
